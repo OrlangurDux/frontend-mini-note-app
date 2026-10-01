@@ -1,5 +1,5 @@
 # ---- deps: install once, cached and reused by the builder stage ----
-FROM node:20-alpine AS deps
+FROM node:22-alpine AS deps
 WORKDIR /app
 COPY src/package.json src/yarn.lock? ./
 RUN yarn install --frozen-lockfile
@@ -7,7 +7,7 @@ RUN yarn install --frozen-lockfile
 # ---- builder: full source + `next build` ----
 # Needs the full node_modules (incl. devDependencies) because `next build`
 # runs ESLint as part of the build.
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY src/ .
@@ -24,7 +24,7 @@ RUN yarn build
 # `output: 'standalone'` (next.config.js) traces the minimal files/deps
 # next needed at runtime into .next/standalone — no full node_modules, no
 # source tree, no build cache in the final image.
-FROM node:20-alpine AS production
+FROM node:22-alpine AS production
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

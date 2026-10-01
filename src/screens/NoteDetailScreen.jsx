@@ -155,9 +155,6 @@ export function NoteDetailScreen({ t, mode, id, startEditing }) {
           }}>
             {editing ? (
               <Stack spacing={2.5}>
-                <TextField value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-                  placeholder={t.nUntitled} variant="standard" fullWidth
-                  InputProps={{ disableUnderline: true, sx: { fontSize: 30, fontWeight: 700, letterSpacing: '-0.02em' } }} />
                 <Stack direction="row" spacing={2}>
                   <TextField select size="small" label={t.nStatus} value={draft.status}
                     onChange={(e) => setDraft({ ...draft, status: e.target.value })} sx={{ minWidth: 160 }}>
@@ -165,12 +162,26 @@ export function NoteDetailScreen({ t, mode, id, startEditing }) {
                     <MenuItem value="public">{t.nStatusPublic}</MenuItem>
                     <MenuItem value="archive">{t.nStatusArchive}</MenuItem>
                   </TextField>
-                  <TextField select size="small" label={t.nCategory} value={draft.category_id || ''}
+                  {/* '' (no category) has to be displayed explicitly: MUI's
+                      Select renders nothing for an empty value unless
+                      `displayEmpty` reaches it via SelectProps, and the label
+                      must be pinned shrunk or it sits on top of that text.
+                      An id that matches no option (the backend's own "no
+                      category" placeholder, a deleted category) would also
+                      render blank, so those show as "No category" too — only
+                      the displayed value, the draft keeps the original id
+                      unless the user actually picks something. */}
+                  <TextField select size="small" label={t.nCategory}
+                    value={categoryById[draft.category_id] ? draft.category_id : ''}
+                    SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}
                     onChange={(e) => setDraft({ ...draft, category_id: e.target.value })} sx={{ minWidth: 200 }}>
                     <MenuItem value="">{t.nCategoryNone}</MenuItem>
                     {categories.map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
                   </TextField>
                 </Stack>
+                <TextField value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                  placeholder={t.nUntitled} variant="standard" fullWidth
+                  InputProps={{ disableUnderline: true, sx: { fontSize: 30, fontWeight: 700, letterSpacing: '-0.02em' } }} />
                 {TAGS_ENABLED && (
                   <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', rowGap: 0.75 }}>
                     {tags.map((tg) => (
@@ -186,7 +197,7 @@ export function NoteDetailScreen({ t, mode, id, startEditing }) {
                       InputProps={{ disableUnderline: true, sx: { fontFamily: 'JetBrains Mono, monospace', fontSize: 13, ml: 0.5 } }} />
                   </Stack>
                 )}
-                <MarkdownEditor mode={mode} value={draft.note}
+                <MarkdownEditor t={t} mode={mode} value={draft.note}
                   onChange={(v) => setDraft({ ...draft, note: v })}
                   placeholder="Write in markdown…" />
               </Stack>
@@ -201,7 +212,7 @@ export function NoteDetailScreen({ t, mode, id, startEditing }) {
                   {TAGS_ENABLED && tags.map((tg) => <Chip key={tg} label={'#' + tg} size="small" sx={{ fontFamily: 'JetBrains Mono, monospace' }} />)}
                 </Stack>
                 <Divider />
-                <MarkdownEditor value={note.note} editable={false} />
+                <MarkdownEditor t={t} value={note.note} editable={false} />
               </Stack>
             )}
           </Box>

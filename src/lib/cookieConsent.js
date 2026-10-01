@@ -1,7 +1,7 @@
 // Tracks the visitor's cookie/local-storage consent choice. MiniNote sets
 // no tracking, analytics, or advertising cookies — the only thing gated
 // behind consent is the "preferences" bucket (remembering theme/language/
-// view across visits, see lib/prefs.js). Everything else the app stores
+// view/editor across visits, see lib/prefs.js). Everything else the app stores
 // locally (auth session, selected server, offline note cache) is strictly
 // necessary for the app to function and isn't gated.
 //
@@ -16,7 +16,8 @@ import { getJSON, setJSON } from './safeStorage';
 // should re-prompt users who already made a choice under the old text.
 // v2 (2026-09-24): notes view (grid/list) joined theme/language as a
 // third item stored under the "preferences" consent category.
-export const CONSENT_VERSION = 2;
+// v3 (2026-10-01): note editor choice (MDXEditor / Milkdown) added too.
+export const CONSENT_VERSION = 3;
 
 export function getConsent() {
   const record = getJSON(STORAGE_KEYS.cookieConsent, null);

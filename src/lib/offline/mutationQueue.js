@@ -88,3 +88,19 @@ export async function remapMutationId(entity, oldId, newId) {
     }
   });
 }
+
+// Same idea for references *inside* payloads: once a queued category
+// create gets a real server id, queued writes of other records that point
+// at it (a note's categoryId, a subcategory's parentId) must follow, or
+// they'd be replayed to the server with a local:<uuid> it never heard of.
+export async function remapMutationForeignKey(entity, field, oldId, newId) {
+  return tx(['mutations'], 'readwrite', async (stores) => {
+    const store = stores.mutations;
+    const all = await reqToPromise(store.getAll());
+    for (const m of all) {
+      if (m.entity === entity && m.payload && m.payload[field] === oldId) {
+        await reqToPromise(store.put({ ...m, payload: { ...m.payload, [field]: newId } }));
+      }
+    }
+  });
+}

@@ -12,6 +12,8 @@
     "@emotion/react": "^11.13.3",
     "@emotion/styled": "^11.13.0",
     "@mdxeditor/editor": "^4.2.0",
+    "@milkdown/crepe": "^7.22.2",
+    "@milkdown/kit": "^7.22.2",
     "@mui/material": "^5.16.7",
     "next": "^14.2.15",
     "next-seo": "^6.5.0",
@@ -19,10 +21,15 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-markdown": "^10.1.0",
+    "rehype-highlight": "^7",
     "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "eslint": "^8.57.1",
     "eslint-config-next": "^14.2.15"
+  },
+  "resolutions": {
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.43.13"
   }
 }

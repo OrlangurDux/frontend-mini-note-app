@@ -1,52 +1,62 @@
 // WYSIWYG markdown editor for the note body, bound to a plain markdown
 // string (`value`/`onChange`) so the rest of the app (backend, search,
 // plain-text preview) keeps working with markdown text regardless of what
-// renders it. Editing goes through MDXEditor (Lexical-based); read-only
-// rendering goes through react-markdown instead of MDXEditor's own
-// `readOnly` mode, per MDXEditor's own guidance that `readOnly` isn't meant
-// for plain content display.
+// renders it. Editing goes through either MDXEditor (Lexical-based) or
+// Milkdown (ProseMirror-based), user's choice; both read and write the same
+// markdown string, so switching mid-edit just remounts the other editor on
+// the current draft. Read-only rendering lives in MarkdownViewer.jsx.
+import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Box from '@mui/material/Box';
+import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import { MarkdownViewer } from './MarkdownViewer';
+import { Prefs } from '../../lib/prefs';
 
-const EditableMarkdownEditor = dynamic(
+const loading = () => <Box sx={{ p: 2, minHeight: 280, color: 'text.secondary', fontSize: 14 }}>…</Box>;
+
+const MdxEditor = dynamic(
   () => import('./MarkdownEditorEditable').then((m) => m.MarkdownEditorEditable),
-  { ssr: false, loading: () => <Box sx={{ p: 2, minHeight: 280, color: 'text.secondary', fontSize: 14 }}>…</Box> },
+  { ssr: false, loading },
+);
+const MilkdownEditor = dynamic(
+  () => import('./MilkdownEditorEditable').then((m) => m.MilkdownEditorEditable),
+  { ssr: false, loading },
 );
 
-const PROSE_SX = {
-  '& p': { margin: '0 0 0.75em' },
-  '& h1': { fontWeight: 700, fontSize: '1.7em', margin: '0.6em 0 0.4em' },
-  '& h2': { fontWeight: 700, fontSize: '1.35em', margin: '0.6em 0 0.4em' },
-  '& h3': { fontWeight: 600, fontSize: '1.15em', margin: '0.6em 0 0.4em' },
-  '& blockquote': {
-    borderLeft: '3px solid', borderColor: 'primary.main', paddingLeft: 12, margin: '0.5em 0 0.5em 0',
-    color: 'text.secondary', fontStyle: 'italic',
-  },
-  '& pre': {
-    bgcolor: 'action.hover', borderRadius: 1, p: 1.25,
-    fontFamily: 'JetBrains Mono, monospace', fontSize: 13, overflowX: 'auto',
-  },
-  '& code': { fontFamily: 'JetBrains Mono, monospace', fontSize: '0.92em' },
-  '& pre code': { fontSize: 13 },
-  '& ul, & ol': { paddingLeft: 24, margin: '0 0 0.75em' },
-  '& table': { borderCollapse: 'collapse', width: '100%', margin: '0 0 0.75em' },
-  '& th, & td': { border: '1px solid', borderColor: 'divider', padding: '4px 8px', textAlign: 'left' },
-  '& a': { color: 'primary.main' },
-};
+const ENGINES = ['mdx', 'milkdown'];
 
-export function MarkdownEditor({ mode, value, onChange, placeholder, editable = true }) {
-  if (!editable) {
-    return (
-      <Box sx={{ fontSize: 14, lineHeight: 1.7, ...PROSE_SX }}>
-        {value
-          ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{value}</ReactMarkdown>
-          : <Typography variant="body2" color="text.secondary">—</Typography>}
-      </Box>
-    );
-  }
+function EditableMarkdown({ t, mode, value, onChange, placeholder }) {
+  // Same SSR-safe pattern as the notes grid/list view: render the default
+  // first, switch to the stored choice after mount. Persisted via Prefs, so
+  // it's only remembered across visits if the "preferences" cookie category
+  // was accepted.
+  const [engine, setEngineState] = useState('mdx');
+  useEffect(() => {
+    const stored = Prefs.get('editor', 'mdx');
+    if (ENGINES.includes(stored)) setEngineState(stored);
+  }, []);
+  const setEngine = (v) => { setEngineState(v); Prefs.set('editor', v); };
 
-  return <EditableMarkdownEditor mode={mode} value={value} onChange={onChange} placeholder={placeholder} />;
+  const Editor = engine === 'milkdown' ? MilkdownEditor : MdxEditor;
+  return (
+    <Stack spacing={1}>
+      <Stack direction="row" alignItems="center" justifyContent="flex-end" spacing={1}>
+        <Typography variant="caption" color="text.secondary">{t.nEditorLabel}</Typography>
+        <ToggleButtonGroup value={engine} exclusive size="small" onChange={(_, v) => v && setEngine(v)}
+          sx={{ '& .MuiToggleButton-root': { textTransform: 'none', px: 1.5, py: 0.25, fontSize: 12.5 } }}>
+          <ToggleButton value="mdx">MDXEditor</ToggleButton>
+          <ToggleButton value="milkdown">Milkdown</ToggleButton>
+        </ToggleButtonGroup>
+      </Stack>
+      <Editor key={engine} mode={mode} value={value} onChange={onChange} placeholder={placeholder} />
+    </Stack>
+  );
+}
+
+export function MarkdownEditor({ t, mode, value, onChange, placeholder, editable = true }) {
+  if (!editable) return <MarkdownViewer t={t} value={value} />;
+  return <EditableMarkdown t={t} mode={mode} value={value} onChange={onChange} placeholder={placeholder} />;
 }

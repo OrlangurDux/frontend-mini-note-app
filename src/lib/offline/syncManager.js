@@ -6,7 +6,7 @@
 import * as notesRemote from '../api/notesRemote';
 import * as categoriesRemote from '../api/categoriesRemote';
 import { NotesCache, remapCategoryRefs } from './notesCache';
-import { CategoriesCache } from './categoriesCache';
+import { CategoriesCache, remapParentRefs } from './categoriesCache';
 import { listMutationsOrdered, removeMutation, remapMutationId, remapMutationForeignKey } from './mutationQueue';
 import { isNetworkError } from './offlineApi';
 
@@ -51,7 +51,9 @@ async function afterCreateSuccess(m, res) {
   await remapMutationId(m.entity, m.id, newId);
   if (m.entity === 'category') {
     await remapMutationForeignKey('note', 'categoryId', m.id, newId);
+    await remapMutationForeignKey('category', 'parentId', m.id, newId);
     await remapCategoryRefs(m.id, newId);
+    await remapParentRefs(m.id, newId);
   }
 }
 
