@@ -16,7 +16,6 @@ import * as authApi from '../lib/api/auth';
 
 export function ForgotNewPassScreen({ t }) {
   const router = useRouter();
-  const [email, setEmail] = useState('');
   const [restoreToken, setRestoreToken] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -26,7 +25,6 @@ export function ForgotNewPassScreen({ t }) {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    setEmail(FlowStore.get('fpEmail', ''));
     setRestoreToken(FlowStore.get('fpRestoreToken', ''));
   }, []);
 
@@ -41,7 +39,7 @@ export function ForgotNewPassScreen({ t }) {
     if (Object.keys(e).length) return;
     setLoading(true);
     try {
-      await authApi.resetPassword(email, restoreToken, password);
+      await authApi.resetPassword(restoreToken, password);
       FlowStore.clear('fpEmail');
       FlowStore.clear('fpRestoreToken');
       router.push('/forgot-done');

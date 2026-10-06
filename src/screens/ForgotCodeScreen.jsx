@@ -13,11 +13,14 @@ import { FlowStore } from '../lib/flowStore';
 // restore_token (a 32-char random string mailed to the user) is only
 // validated together with the new password on the final step. So this
 // screen just collects the token and stores it for the next step.
-export function ForgotCodeScreen({ t }) {
+//
+// `initialToken` comes from the mailed link (/forgot?token=…).
+export function ForgotCodeScreen({ t, initialToken = '' }) {
   const router = useRouter();
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(initialToken);
 
+  // Only for display: absent when the link was opened in a fresh tab.
   useEffect(() => {
     setEmail(FlowStore.get('fpEmail', ''));
   }, []);
@@ -33,7 +36,9 @@ export function ForgotCodeScreen({ t }) {
     <Stack spacing={2.5}>
       <ScreenHead
         title={t.fpCodeTitle}
-        subtitle={<>{t.fpCodeSubtitle} <Typography component="span" sx={{ fontFamily: 'JetBrains Mono, monospace', fontWeight: 600, color: 'text.primary' }}>{email}</Typography></>}
+        subtitle={email
+          ? <>{t.fpCodeSubtitle} <Typography component="span" sx={{ fontFamily: 'JetBrains Mono, monospace', fontWeight: 600, color: 'text.primary' }}>{email}</Typography></>
+          : t.fpCodeSubtitle}
         step={1} totalSteps={3} />
       <Box component="form" onSubmit={onSubmit} noValidate>
         <Stack spacing={2}>
@@ -47,7 +52,7 @@ export function ForgotCodeScreen({ t }) {
         </Stack>
       </Box>
       <Stack direction="row" justifyContent="center">
-        <Link href="/forgot" style={{ fontSize: 14, fontWeight: 500 }}>← {email}</Link>
+        <Link href="/forgot" style={{ fontSize: 14, fontWeight: 500 }}>← {email || t.fpBack}</Link>
       </Stack>
     </Stack>
   );

@@ -35,12 +35,14 @@ export function requestRestoreToken(email) {
   });
 }
 
-// Step 2: email + the restore_token the user received + the new password,
-// all on the same /users/forgot endpoint.
-export function resetPassword(email, restoreToken, password) {
+// Step 2: the restore_token the user received + the new password, on the
+// same /users/forgot endpoint. No email: the token alone identifies the
+// request, which is also what lets the mailed /forgot?token=… link work in
+// a fresh tab where the email from step 1 isn't known.
+export function resetPassword(restoreToken, password) {
   return apiRequest({
     ...ENDPOINTS.forgot,
-    form: { email, restore_token: restoreToken, password },
+    form: { restore_token: restoreToken, password },
     auth: false,
   });
 }
