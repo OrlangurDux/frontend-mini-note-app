@@ -3,14 +3,19 @@
 // `readOnly` isn't meant for plain content display). GFM (tables, task
 // lists, strikethrough, autolinks) + syntax highlighting for fenced code,
 // styled from the MUI palette so light/dark follow the app theme.
-import { useState, Children, isValidElement } from 'react';
+import { useState, useContext, createContext, Children, isValidElement } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
 import { alpha } from '@mui/material/styles';
-import { stripBrPlaceholders } from '../../lib/markdownClean';
+import { stripBrPlaceholders, toggleTaskAt } from '../../lib/markdownClean';
+
+// Source offset of the task <li> being rendered, so its checkbox (rendered
+// deeper, inside the item's paragraph when the list is loose) knows which
+// `[ ]` in the markdown it stands for.
+const TaskOffsetContext = createContext(null);
 
 const MONO = "'JetBrains Mono', monospace";
 
@@ -105,6 +110,8 @@ const proseSx = (theme) => {
     // GFM task list items
     '& li.task-list-item': { listStyle: 'none', ml: -3 },
     '& li.task-list-item input': { mr: 1, accentColor: theme.palette.primary.main, verticalAlign: 'middle' },
+    '& li.task-list-item input:not(:disabled)': { cursor: 'pointer', width: 16, height: 16 },
+    '& li.task-list-item.is-done > :not(ul):not(ol), & li.task-list-item.is-done > p': { color: 'text.disabled' },
     // Inline code: chip. Reset inside fenced blocks.
     '& :not(pre) > code': {
       fontFamily: MONO, fontSize: '0.88em', px: '0.4em', py: '0.15em', borderRadius: '6px',
@@ -128,8 +135,13 @@ const proseSx = (theme) => {
   };
 };
 
-export function MarkdownViewer({ value, t }) {
+// `onToggleTask(nextMarkdown)` makes the checkboxes clickable: the parent
+// persists the new text. Without it they stay read-only.
+export function MarkdownViewer({ value, t, onToggleTask }) {
   if (!value) return <Typography variant="body2" color="text.secondary">—</Typography>;
+  // Offsets from react-markdown refer to this exact string, so toggling
+  // works on it (and, being br-cleaned, saves it that way).
+  const source = stripBrPlaceholders(value);
   return (
     <Box sx={proseSx}>
       <ReactMarkdown
@@ -143,8 +155,32 @@ export function MarkdownViewer({ value, t }) {
             const external = /^https?:\/\//i.test(href || '');
             return <a href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{children}</a>;
           },
+          li: ({ node, className, children, checked, ...rest }) => {
+            const isTask = /task-list-item/.test(className || '');
+            const offset = isTask ? node?.position?.start?.offset ?? null : null;
+            const done = isTask && node?.children?.some((c) => c.tagName === 'input' && c.properties?.checked);
+            return (
+              <TaskOffsetContext.Provider value={offset}>
+                <li className={[className, done ? 'is-done' : ''].filter(Boolean).join(' ') || undefined}>{children}</li>
+              </TaskOffsetContext.Provider>
+            );
+          },
+          input: (props) => <TaskCheckbox {...props} source={source} onToggleTask={onToggleTask} />,
         }}
-      >{stripBrPlaceholders(value)}</ReactMarkdown>
+      >{source}</ReactMarkdown>
     </Box>
+  );
+}
+
+function TaskCheckbox({ node, source, onToggleTask, type, checked, disabled }) {
+  const offset = useContext(TaskOffsetContext);
+  if (type !== 'checkbox') return <input type={type} checked={checked} disabled={disabled} readOnly />;
+  const interactive = !!onToggleTask && offset != null;
+  return (
+    <input type="checkbox" checked={!!checked} disabled={!interactive}
+      onChange={(e) => {
+        const next = toggleTaskAt(source, offset, e.target.checked);
+        if (next != null) onToggleTask(next);
+      }} />
   );
 }

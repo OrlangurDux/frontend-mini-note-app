@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { NextSeo } from 'next-seo';
 import Box from '@mui/material/Box';
@@ -41,6 +41,7 @@ export function NoteDetailScreen({ t, mode, id, startEditing }) {
   const [toast, setToast] = useState('');
   const [toastSeverity, setToastSeverity] = useState('success');
   const [saving, setSaving] = useState(false);
+  const taskSave = useRef(Promise.resolve());
 
   useEffect(() => {
     if (!id) return;
@@ -88,6 +89,23 @@ export function NoteDetailScreen({ t, mode, id, startEditing }) {
     NoteTags.remove(id);
     setConfirm(false);
     router.push('/notes');
+  };
+
+  // Ticking a task in the read-only view saves the note straight away. The
+  // new text is applied optimistically; saves are chained so quick successive
+  // clicks go out in order, and a failure rolls back to the last saved text.
+  const toggleTask = (nextText) => {
+    const prev = note;
+    setNote({ ...note, note: nextText });
+    taskSave.current = taskSave.current.then(async () => {
+      try {
+        await notesApi.updateNote(id, { title: prev.title, note: nextText, categoryId: prev.category_id || '', status: prev.status });
+      } catch (err) {
+        setNote((cur) => (cur && cur.note === nextText ? { ...cur, note: prev.note } : cur));
+        setToastSeverity('error');
+        setToast(err.message || t.errGeneric);
+      }
+    });
   };
 
   const toggleFavorite = async () => {
@@ -212,7 +230,7 @@ export function NoteDetailScreen({ t, mode, id, startEditing }) {
                   {TAGS_ENABLED && tags.map((tg) => <Chip key={tg} label={'#' + tg} size="small" sx={{ fontFamily: 'JetBrains Mono, monospace' }} />)}
                 </Stack>
                 <Divider />
-                <MarkdownEditor t={t} value={note.note} editable={false} />
+                <MarkdownEditor t={t} value={note.note} editable={false} onToggleTask={toggleTask} />
               </Stack>
             )}
           </Box>

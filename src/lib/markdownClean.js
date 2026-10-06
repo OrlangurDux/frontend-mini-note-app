@@ -17,3 +17,14 @@ export function stripBrPlaceholders(markdown) {
   }
   return out.join('\n');
 }
+
+// Flips the `[ ]` / `[x]` of the task list item whose marker starts at
+// `offset` in `markdown` (the offset react-markdown reports for the <li>).
+// Returns null if there's no task marker there, so a stale offset can never
+// corrupt the text.
+export function toggleTaskAt(markdown, offset, checked) {
+  const m = /^([*+-]|\d+[.)])([ \t]+\[)([ xX])(\])/.exec(markdown.slice(offset));
+  if (!m) return null;
+  const at = offset + m[1].length + m[2].length;
+  return markdown.slice(0, at) + (checked ? 'x' : ' ') + markdown.slice(at + 1);
+}

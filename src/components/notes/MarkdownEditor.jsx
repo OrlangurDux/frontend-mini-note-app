@@ -56,7 +56,7 @@ function EditableMarkdown({ t, mode, value, onChange, placeholder }) {
   );
 }
 
-export function MarkdownEditor({ t, mode, value, onChange, placeholder, editable = true }) {
-  if (!editable) return <MarkdownViewer t={t} value={value} />;
+export function MarkdownEditor({ t, mode, value, onChange, placeholder, editable = true, onToggleTask }) {
+  if (!editable) return <MarkdownViewer t={t} value={value} onToggleTask={onToggleTask} />;
   return <EditableMarkdown t={t} mode={mode} value={value} onChange={onChange} placeholder={placeholder} />;
 }
