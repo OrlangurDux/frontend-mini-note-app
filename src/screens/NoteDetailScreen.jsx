@@ -21,6 +21,9 @@ import DialogActions from '@mui/material/DialogActions';
 import Divider from '@mui/material/Divider';
 import { Icon } from '../components/Icon';
 import { MarkdownEditor } from '../components/notes/MarkdownEditor';
+import { Backlinks } from '../components/notes/Backlinks';
+import { useNotesIndex } from '../lib/useNotesIndex';
+import { unescapeWikiLinks } from '../lib/wikilinks';
 import { useCategories } from '../contexts/CategoriesContext';
 import { NoteTags } from '../lib/notesTags';
 import { TAGS_ENABLED } from '../config';
@@ -42,6 +45,7 @@ export function NoteDetailScreen({ t, mode, id, startEditing }) {
   const [toastSeverity, setToastSeverity] = useState('success');
   const [saving, setSaving] = useState(false);
   const taskSave = useRef(Promise.resolve());
+  const notesIndex = useNotesIndex();
 
   useEffect(() => {
     if (!id) return;
@@ -69,7 +73,7 @@ export function NoteDetailScreen({ t, mode, id, startEditing }) {
   const save = async () => {
     setSaving(true);
     try {
-      await notesApi.updateNote(id, { title: draft.title, note: draft.note, categoryId: draft.category_id || '', status: draft.status });
+      await notesApi.updateNote(id, { title: draft.title, note: unescapeWikiLinks(draft.note), categoryId: draft.category_id || '', status: draft.status });
       NoteTags.set(id, tags);
       const fresh = await notesApi.getNote(id);
       setNote(fresh.data);
@@ -215,7 +219,7 @@ export function NoteDetailScreen({ t, mode, id, startEditing }) {
                       InputProps={{ disableUnderline: true, sx: { fontFamily: 'JetBrains Mono, monospace', fontSize: 13, ml: 0.5 } }} />
                   </Stack>
                 )}
-                <MarkdownEditor t={t} mode={mode} value={draft.note}
+                <MarkdownEditor t={t} mode={mode} value={draft.note} notesIndex={notesIndex} noteId={id}
                   onChange={(v) => setDraft({ ...draft, note: v })}
                   placeholder="Write in markdown…" />
               </Stack>
@@ -230,7 +234,8 @@ export function NoteDetailScreen({ t, mode, id, startEditing }) {
                   {TAGS_ENABLED && tags.map((tg) => <Chip key={tg} label={'#' + tg} size="small" sx={{ fontFamily: 'JetBrains Mono, monospace' }} />)}
                 </Stack>
                 <Divider />
-                <MarkdownEditor t={t} value={note.note} editable={false} onToggleTask={toggleTask} />
+                <MarkdownEditor t={t} value={note.note} editable={false} onToggleTask={toggleTask} notesIndex={notesIndex} />
+                <Backlinks t={t} noteId={note.id} title={note.title} index={notesIndex} />
               </Stack>
             )}
           </Box>

@@ -34,6 +34,8 @@ export const TAGS_ENABLED = false;
 export const STORAGE_KEYS = {
   authToken: 'mininote:auth:token',
   authExpiresAt: 'mininote:auth:expiresAt',
+  // Who the locally cached notes/categories/queue belong to (see lib/offline/cacheOwner.js).
+  authOwner: 'mininote:auth:owner',
   domains: 'mininote:domains',
   activeDomainId: 'mininote:domains:active',
   noteTags: 'mininote:noteTags', // local-only mock, not synced to backend

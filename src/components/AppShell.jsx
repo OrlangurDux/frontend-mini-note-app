@@ -9,6 +9,7 @@ import { useTranslations } from '../lib/i18n';
 import { AppHeader } from './AppHeader';
 import { FloatingLayout } from './FloatingLayout';
 import { CookieConsentBanner } from './CookieConsentBanner';
+import { QuickNoteShortcut } from './QuickNoteShortcut';
 import { useMemo, useState } from 'react';
 
 // `landing`/`inner` render children directly (full-bleed page); otherwise
@@ -60,6 +61,7 @@ export function AppShell({ variant = 'public', landing, inner, wide, children })
           </Stack>
         </Box>
       </Box>
+      <QuickNoteShortcut t={t} />
       <CookieConsentBanner t={t} reopenToken={cookieReopenToken} />
     </ThemeProvider>
   );

@@ -3,7 +3,8 @@
 // `readOnly` isn't meant for plain content display). GFM (tables, task
 // lists, strikethrough, autolinks) + syntax highlighting for fenced code,
 // styled from the MUI palette so light/dark follow the app theme.
-import { useState, useContext, createContext, Children, isValidElement } from 'react';
+import { useState, useMemo, useContext, createContext, Children, isValidElement } from 'react';
+import Link from 'next/link';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import ReactMarkdown from 'react-markdown';
@@ -11,6 +12,7 @@ import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
 import { alpha } from '@mui/material/styles';
 import { stripBrPlaceholders, toggleTaskAt } from '../../lib/markdownClean';
+import { remarkWikiLinks, buildTitleMap, unescapeWikiLinks } from '../../lib/wikilinks';
 
 // Source offset of the task <li> being rendered, so its checkbox (rendered
 // deeper, inside the item's paragraph when the list is loose) knows which
@@ -92,6 +94,15 @@ const proseSx = (theme) => {
     '& h3': { fontSize: '1.15em' },
     '& h4': { fontSize: '1em', color: 'text.secondary' },
     '& a': { color: 'primary.main', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } },
+    // [[note links]]: a pill for existing notes, muted dashed text otherwise.
+    '& a.wikilink': {
+      px: '0.45em', py: '0.1em', borderRadius: '6px', fontWeight: 500,
+      bgcolor: alpha(theme.palette.primary.main, dark ? 0.16 : 0.1),
+      '&:hover': { textDecoration: 'none', bgcolor: alpha(theme.palette.primary.main, dark ? 0.26 : 0.18) },
+    },
+    '& .wikilink-missing': {
+      fontStyle: 'normal', color: 'text.disabled', borderBottom: '1px dashed', borderColor: 'text.disabled',
+    },
     '& strong': { fontWeight: 650 },
     '& hr': { border: 0, borderTop: 1, borderColor: 'divider', my: 3 },
     '& img': { maxWidth: '100%', borderRadius: 1.5 },
@@ -137,21 +148,24 @@ const proseSx = (theme) => {
 
 // `onToggleTask(nextMarkdown)` makes the checkboxes clickable: the parent
 // persists the new text. Without it they stay read-only.
-export function MarkdownViewer({ value, t, onToggleTask }) {
+export function MarkdownViewer({ value, t, onToggleTask, notesIndex }) {
+  const titleMap = useMemo(() => buildTitleMap(notesIndex || []), [notesIndex]);
   if (!value) return <Typography variant="body2" color="text.secondary">—</Typography>;
   // Offsets from react-markdown refer to this exact string, so toggling
   // works on it (and, being br-cleaned, saves it that way).
-  const source = stripBrPlaceholders(value);
+  const source = unescapeWikiLinks(stripBrPlaceholders(value));
   return (
     <Box sx={proseSx}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, [remarkWikiLinks, { titleMap }]]}
         // `detect` is off: untagged fences stay plain instead of being
         // guessed (and often mis-coloured) as some random language.
         rehypePlugins={[[rehypeHighlight, { detect: false, ignoreMissing: true }]]}
         components={{
           pre: ({ children }) => <CodeBlock t={t}>{children}</CodeBlock>,
-          a: ({ href, children }) => {
+          a: ({ href, className, children }) => {
+            // In-app links (note links) navigate client-side.
+            if (href && href.startsWith('/notes/')) return <Link href={href} className={className}>{children}</Link>;
             const external = /^https?:\/\//i.test(href || '');
             return <a href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{children}</a>;
           },

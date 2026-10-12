@@ -115,7 +115,7 @@ export function ProfileScreen({ t, mode, lang, onToggleMode, onToggleLang }) {
       await profileApi.deleteProfile();
     } finally {
       setConfirmDelete(false);
-      logout();
+      await logout();
       router.push('/login');
     }
   };

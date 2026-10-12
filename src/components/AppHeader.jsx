@@ -11,6 +11,11 @@ import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import Menu from '@mui/material/Menu';
+import Dialog from '@mui/material/Dialog';
+import DialogTitle from '@mui/material/DialogTitle';
+import DialogContent from '@mui/material/DialogContent';
+import DialogContentText from '@mui/material/DialogContentText';
+import DialogActions from '@mui/material/DialogActions';
 import MenuItem from '@mui/material/MenuItem';
 import { BrandMark } from './BrandMark';
 import { Icon } from './Icon';
@@ -19,20 +24,36 @@ import { OfflineBadge } from './OfflineBadge';
 import { useAuth } from '../contexts/AuthContext';
 import { resolveAssetUrl } from '../lib/domains';
 
-// `variant`: 'public' (landing/login/signup/forgot — shows sign in/up CTA)
-// or 'app' (notes/profile — shows nav + account menu).
+// The right-hand side follows the session, not the page: a signed-in user
+// sees the nav + account menu on every page (landing, legal pages, …) and
+// the sign in/up buttons only appear for guests. `variant` is kept for
+// callers but no longer decides that.
 export function AppHeader({ mode, lang, t, variant = 'public', onToggleTheme, onToggleLang }) {
   const router = useRouter();
-  const { isAuthenticated, logout, user } = useAuth();
+  const { isAuthenticated, ready, logout, syncBeforeSignOut, user } = useAuth();
   const [anchor, setAnchor] = useState(null);
+  const [pendingLoss, setPendingLoss] = useState(0); // unsynced edits awaiting the user's decision
+  const [signingOut, setSigningOut] = useState(false);
 
-  const showApp = variant === 'app' && isAuthenticated;
+  const showApp = isAuthenticated;
   const initials = (user?.name || user?.email || '?').trim().charAt(0).toUpperCase();
 
-  const onSignOut = () => {
-    setAnchor(null);
-    logout();
+  const finishSignOut = async () => {
+    setPendingLoss(0);
+    await logout();
+    setSigningOut(false);
     router.push('/login');
+  };
+
+  const onSignOut = async () => {
+    setAnchor(null);
+    if (signingOut) return;
+    setSigningOut(true);
+    // Signing out wipes this device's copy of the account, so unsynced
+    // offline edits would be lost: sync first, and ask if any are left.
+    const pending = await syncBeforeSignOut();
+    if (pending > 0) setPendingLoss(pending);
+    else await finishSignOut();
   };
 
   return (
@@ -90,6 +111,10 @@ export function AppHeader({ mode, lang, t, variant = 'public', onToggleTheme, on
                   <MenuItem onClick={onSignOut}>{t.signOut}</MenuItem>
                 </Menu>
               </Stack>
+            ) : !ready ? (
+              // Session not read yet (first client render): neither the
+              // guest buttons nor the account menu, or one flashes into the other.
+              <Box sx={{ width: 32, height: 32 }} />
             ) : (
               <Stack direction="row" alignItems="center" spacing={1}>
                 <Link href="/login" style={{ textDecoration: 'none' }}>
@@ -106,6 +131,21 @@ export function AppHeader({ mode, lang, t, variant = 'public', onToggleTheme, on
           </Stack>
         </Toolbar>
       </Container>
+      <Dialog open={pendingLoss > 0} onClose={() => { setPendingLoss(0); setSigningOut(false); }} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 700 }}>{t.signOutPendingTitle}</DialogTitle>
+        <DialogContent>
+          <DialogContentText sx={{ mb: 1.5 }}>{t.signOutPendingBody}</DialogContentText>
+          <Typography sx={{ fontWeight: 600 }}>{t.signOutPendingCount}: {pendingLoss}</Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => { setPendingLoss(0); setSigningOut(false); }} autoFocus sx={{ textTransform: 'none', fontWeight: 600 }}>
+            {t.signOutPendingStay}
+          </Button>
+          <Button onClick={finishSignOut} color="error" variant="contained" disableElevation sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 2 }}>
+            {t.signOutPendingDiscard}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </AppBar>
   );
 }

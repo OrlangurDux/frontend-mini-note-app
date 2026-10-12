@@ -22,7 +22,17 @@ export function subscribeSync(fn) {
 }
 
 let draining = false;
+let cancelRequested = false;
 export function isSyncing() { return draining; }
+
+// Used by sign-out: stop after the request in flight and wait (bounded)
+// until the drain has really finished, so it can't touch the cache after
+// that has been wiped.
+export async function cancelSync(maxWaitMs = 4000) {
+  cancelRequested = true;
+  const until = Date.now() + maxWaitMs;
+  while (draining && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
+}
 
 async function replay(m) {
   if (m.entity === 'note') {
@@ -82,9 +92,11 @@ async function afterFavoriteSuccess(m) {
 export async function drainQueue() {
   if (draining) return;
   draining = true;
+  cancelRequested = false;
   emit({ type: 'start' });
   try {
     for (;;) {
+      if (cancelRequested) return;
       const queue = await listMutationsOrdered();
       if (queue.length === 0) break;
       const m = queue[0];
@@ -108,6 +120,7 @@ export async function drainQueue() {
         emit({ type: 'item-failed', mutation: m, message: err.message });
       }
     }
+    if (cancelRequested) return;
     await fullResync();
     emit({ type: 'done' });
   } finally {
@@ -146,4 +159,5 @@ async function fullResync() {
 export async function warmCache() {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
   await fullResync();
+  emit({ type: 'warmed' });
 }

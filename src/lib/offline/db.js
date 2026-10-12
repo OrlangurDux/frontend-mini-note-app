@@ -6,6 +6,12 @@ const STORES = ['notes', 'categories', 'mutations', 'meta'];
 
 let dbPromise = null;
 
+// Raised during a deliberate sign-out: from then on cache writes are
+// dropped, so a request that was already in flight can't put the previous
+// user's data back after it was wiped. Lifted when the next user signs in.
+let writesBlocked = false;
+export function setWritesBlocked(v) { writesBlocked = !!v; }
+
 function hasIndexedDB() {
   return typeof indexedDB !== 'undefined';
 }
@@ -41,6 +47,7 @@ export function reqToPromise(req) {
 // the transaction auto-commits at the next task boundary) — the same
 // pattern the `idb` package relies on, just without the dependency.
 export async function tx(storeNames, mode, fn) {
+  if (writesBlocked && mode === 'readwrite') return undefined;
   const db = await openDb();
   if (!db) return undefined; // no IndexedDB support (SSR, very old browser) — silently no-op
   const names = Array.isArray(storeNames) ? storeNames : [storeNames];
@@ -66,3 +73,17 @@ export function isSupported() {
 }
 
 export const STORE_NAMES = STORES;
+
+// Empties every store (notes, categories, mutation queue, meta) in one
+// transaction. Bypasses the write block — it's what that block exists for.
+export async function clearAllStores() {
+  const db = await openDb();
+  if (!db) return;
+  await new Promise((resolve, reject) => {
+    const t = db.transaction(STORES, 'readwrite');
+    STORES.forEach((n) => t.objectStore(n).clear());
+    t.oncomplete = () => resolve();
+    t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error || new Error('IndexedDB clear aborted'));
+  });
+}

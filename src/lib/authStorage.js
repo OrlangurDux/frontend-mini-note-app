@@ -18,9 +18,21 @@ export const AuthStorage = {
     const expiresAt = n > 1e6 ? n * 1000 : Date.now() + Math.max(0, n) * 1000;
     setItem(STORAGE_KEYS.authExpiresAt, String(expiresAt));
   },
+  // The token goes on any sign-out; the owner marker stays after a forced
+  // one (expired session) so the same user signing back in keeps their
+  // unsynced offline edits — see clearOwner() for a deliberate sign-out.
   clear() {
     removeItem(STORAGE_KEYS.authToken);
     removeItem(STORAGE_KEYS.authExpiresAt);
+  },
+  getOwner() {
+    return getItem(STORAGE_KEYS.authOwner, '');
+  },
+  setOwner(owner) {
+    setItem(STORAGE_KEYS.authOwner, owner);
+  },
+  clearOwner() {
+    removeItem(STORAGE_KEYS.authOwner);
   },
   isValid() {
     const token = AuthStorage.getToken();
