@@ -22,7 +22,8 @@ const STR = {
     invalidEmail: 'Please enter a valid email address.',
     requiredPass: 'Password is required.',
     requiredName: 'Please enter your name.',
-    weakPass: 'Password must be at least 8 characters.',
+    weakPass: 'Password is too weak — use 10+ characters with mixed case, digits and symbols.',
+    insecurePass: 'The server rejected this password as insecure — make it longer and add more character variety.',
     mismatchPass: 'Passwords do not match.',
     mustAgree: 'Please accept the terms to continue.',
     successTitle: 'You’re in.',
@@ -112,7 +113,7 @@ const STR = {
     regDoneBody: 'We sent a confirmation code to',
     regDoneHint: 'You can close this tab once confirmed.',
     strengthLabels: ['Too short', 'Weak', 'Fair', 'Good', 'Strong'],
-    strengthHint: 'Use 8+ characters with a mix of letters, numbers, and symbols.',
+    strengthHint: 'Use 10+ characters with upper/lowercase, digits and symbols — no sequences like "abcd".',
 
     // Mock signup confirmation (SIGNUP_CONFIRMATION_MODE=mock-code)
     mcTitle: 'Enter confirmation code',
@@ -339,7 +340,8 @@ const STR = {
     invalidEmail: 'Введите корректный email.',
     requiredPass: 'Укажите пароль.',
     requiredName: 'Укажите имя.',
-    weakPass: 'Минимум 8 символов.',
+    weakPass: 'Слишком простой пароль — 10+ символов: разный регистр, цифры и символы.',
+    insecurePass: 'Сервер отклонил пароль как ненадёжный — увеличьте длину и добавьте разные типы символов.',
     mismatchPass: 'Пароли не совпадают.',
     mustAgree: 'Чтобы продолжить, примите условия.',
     successTitle: 'Вы вошли.',
@@ -427,7 +429,7 @@ const STR = {
     regDoneBody: 'Мы отправили код подтверждения на',
     regDoneHint: 'После подтверждения можно закрыть вкладку.',
     strengthLabels: ['Слишком короткий', 'Слабый', 'Средний', 'Хороший', 'Надёжный'],
-    strengthHint: '8+ символов: буквы, цифры и символы.',
+    strengthHint: '10+ символов: заглавные и строчные буквы, цифры, символы. Без последовательностей вроде «абвг».',
 
     mcTitle: 'Введите код подтверждения',
     mcSubtitle: 'Это демо-шаг подтверждения — backend пока не отправляет настоящий код. Введите любой код, чтобы продолжить.',

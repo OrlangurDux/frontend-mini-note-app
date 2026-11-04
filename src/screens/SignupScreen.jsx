@@ -14,7 +14,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import InputAdornment from '@mui/material/InputAdornment';
 import { ScreenHead } from '../components/ScreenHead';
 import { EyeIcon } from '../components/Icon';
-import { StrengthMeter } from '../components/StrengthMeter';
+import { StrengthMeter, isPasswordPolicyOk } from '../components/StrengthMeter';
 import { useAuth } from '../contexts/AuthContext';
 import { SIGNUP_CONFIRMATION_MODE } from '../config';
 import * as profileApi from '../lib/api/profile';
@@ -48,7 +48,7 @@ export function SignupScreen({ t }) {
     if (!name.trim()) e.name = t.requiredName;
     if (!EMAIL_RE.test(email)) e.email = t.invalidEmail;
     if (!password) e.password = t.requiredPass;
-    else if (password.length < 8) e.password = t.weakPass;
+    else if (!isPasswordPolicyOk(password)) e.password = t.weakPass;
     if (confirm !== password) e.confirm = t.mismatchPass;
     if (!agree) e.agree = t.mustAgree;
     setErrors(e);
@@ -64,7 +64,10 @@ export function SignupScreen({ t }) {
       }
     } catch (err) {
       setLoading(false);
-      setSubmitError(err.message || t.errGeneric);
+      // Backend rejects weak passwords with error code 9 (entropy check) —
+      // pin it to the password field instead of the generic alert.
+      if (err?.code === 9) setErrors({ password: t.insecurePass });
+      else setSubmitError(err.message || t.errGeneric);
     }
   };
 

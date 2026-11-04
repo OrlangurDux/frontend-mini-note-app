@@ -10,7 +10,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import InputAdornment from '@mui/material/InputAdornment';
 import { ScreenHead } from '../components/ScreenHead';
 import { EyeIcon } from '../components/Icon';
-import { StrengthMeter } from '../components/StrengthMeter';
+import { StrengthMeter, isPasswordPolicyOk } from '../components/StrengthMeter';
 import { FlowStore } from '../lib/flowStore';
 import * as authApi from '../lib/api/auth';
 
@@ -33,7 +33,7 @@ export function ForgotNewPassScreen({ t }) {
     setSubmitError('');
     const e = {};
     if (!password) e.password = t.requiredPass;
-    else if (password.length < 8) e.password = t.weakPass;
+    else if (!isPasswordPolicyOk(password)) e.password = t.weakPass;
     if (confirm !== password) e.confirm = t.mismatchPass;
     setErrors(e);
     if (Object.keys(e).length) return;
@@ -45,9 +45,11 @@ export function ForgotNewPassScreen({ t }) {
       router.push('/forgot-done');
     } catch (err) {
       setLoading(false);
-      // Most likely cause: invalid/expired restore_token, since that's only
-      // validated by the backend on this final call.
-      setSubmitError(err.message || t.errGeneric);
+      // Error code 9 = weak password (same entropy check as register);
+      // otherwise most likely an invalid/expired restore_token, since
+      // that's only validated by the backend on this final call.
+      if (err?.code === 9) setErrors({ password: t.insecurePass });
+      else setSubmitError(err.message || t.errGeneric);
     }
   };
 

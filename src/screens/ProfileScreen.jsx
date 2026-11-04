@@ -26,6 +26,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useNetwork } from '../contexts/NetworkContext';
 import { resolveAssetUrl } from '../lib/domains';
 import { parseOtpAuthUrl, formatSecret } from '../lib/otpauth';
+import { isPasswordPolicyOk } from '../components/StrengthMeter';
 import * as profileApi from '../lib/api/profile';
 import * as authApi from '../lib/api/auth';
 
@@ -97,14 +98,15 @@ export function ProfileScreen({ t, mode, lang, onToggleMode, onToggleLang }) {
   const savePassword = async (ev) => {
     ev.preventDefault();
     if (!newPassword) return;
-    setSavingPassword(true);
     setError('');
+    if (!isPasswordPolicyOk(newPassword)) { setError(t.weakPass); return; }
+    setSavingPassword(true);
     try {
       await authApi.changePassword(newPassword);
       setNewPassword('');
       setToast(t.pPasswordChanged);
     } catch (err) {
-      setError(err.message || t.errGeneric);
+      setError(err?.code === 9 ? t.insecurePass : (err.message || t.errGeneric));
     } finally {
       setSavingPassword(false);
     }
