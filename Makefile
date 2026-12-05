@@ -3,13 +3,13 @@ THIS_FILE := $(lastword $(MAKEFILE_LIST))
 RUN_ARGS := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
 help:
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-16s\033[0m %s\n", $$1, $$2}'
-build: ## Build docker container user as "make build [DOCKER-COMPOSE SERVICE]" e.g. make build courts-php-fpm-dev
+build: ## Build docker container use as "make build [DOCKER-COMPOSE SERVICE]" e.g. make build react-mini-note-app-dev
 	docker-compose -f docker-compose.dev.yml build $(RUN_ARGS)
-up: ## Start docker compose service use as "make up [DOCKER-COMPOSE SERVICE]" e.g. make up courts-mysql-dev
+up: ## Start docker compose service use as "make up [DOCKER-COMPOSE SERVICE]" e.g. make up react-mini-note-app-dev
 	docker-compose -f docker-compose.dev.yml up -d $(RUN_ARGS)
-start: ## Short link for start courts-service-dev use as "make start"
+start: ## Short link for start react-mini-note-app-dev use as "make start"
 	docker-compose -f docker-compose.dev.yml up -d react-mini-note-app-dev
-down: ## Stop docker compose service use as "make down [DOCKER-COMPOSE SERVICE]" e.g. make down courts-mysql-dev
+down: ## Stop docker compose service use as "make down [DOCKER-COMPOSE SERVICE]" e.g. make down react-mini-note-app-dev
 	docker-compose -f docker-compose.dev.yml down $(RUN_ARGS)
 destroy:
 	docker-compose -f docker-compose.dev.yml down -v $(RUN_ARGS)

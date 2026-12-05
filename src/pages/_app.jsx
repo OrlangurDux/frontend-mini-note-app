@@ -17,6 +17,14 @@ export default function App({ Component, pageProps }) {
     if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
+    // A router.push superseded by a newer navigation rejects with Next's
+    // internal {cancelled:true} marker. ~20 call sites fire-and-forget the
+    // promise, so every rapid double-navigation lands in the dev console
+    // as an unhandled rejection. Swallow that marker globally — the newer
+    // navigation always wins by design, there is nothing to report.
+    const onRejection = (e) => { if (e.reason?.cancelled) e.preventDefault(); };
+    window.addEventListener('unhandledrejection', onRejection);
+    return () => window.removeEventListener('unhandledrejection', onRejection);
   }, []);
 
   return (

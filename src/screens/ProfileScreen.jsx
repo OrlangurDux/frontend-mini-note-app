@@ -48,7 +48,7 @@ function Card({ title, subtitle, danger, children }) {
 
 export function ProfileScreen({ t, mode, lang, onToggleMode, onToggleLang }) {
   const router = useRouter();
-  const { user, setUser, logout } = useAuth();
+  const { user, setUser, logout, syncBeforeSignOut } = useAuth();
   const { isOnline } = useNetwork();
   const fileRef = useRef(null);
 
@@ -58,6 +58,7 @@ export function ProfileScreen({ t, mode, lang, onToggleMode, onToggleLang }) {
   const [newPassword, setNewPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deletePendingLoss, setDeletePendingLoss] = useState(0);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
 
@@ -113,10 +114,23 @@ export function ProfileScreen({ t, mode, lang, onToggleMode, onToggleLang }) {
   };
 
   const deleteAccount = async () => {
+    // §6.16: deleting the account wipes this device's copy too, so push
+    // queued offline edits first and warn about whatever is still unsent.
+    const pending = await syncBeforeSignOut();
+    if (pending > 0) {
+      setConfirmDelete(false);
+      setDeletePendingLoss(pending);
+      return;
+    }
+    await doDelete();
+  };
+
+  const doDelete = async () => {
     try {
       await profileApi.deleteProfile();
     } finally {
       setConfirmDelete(false);
+      setDeletePendingLoss(0);
       await logout();
       router.push('/login');
     }
@@ -254,6 +268,22 @@ export function ProfileScreen({ t, mode, lang, onToggleMode, onToggleLang }) {
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setConfirmDelete(false)} sx={{ textTransform: 'none' }}>{t.pCancel}</Button>
           <Button onClick={deleteAccount} variant="contained" color="error" disableElevation sx={{ textTransform: 'none', borderRadius: 2 }}>{t.pDelete}</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={deletePendingLoss > 0} onClose={() => setDeletePendingLoss(0)} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 3, p: 1 } }}>
+        <DialogTitle sx={{ fontWeight: 700 }}>{t.signOutPendingTitle}</DialogTitle>
+        <DialogContent>
+          <DialogContentText sx={{ mb: 1.5 }}>{t.pDeletePendingBody}</DialogContentText>
+          <Typography sx={{ fontWeight: 600 }}>{t.signOutPendingCount}: {deletePendingLoss}</Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setDeletePendingLoss(0)} autoFocus sx={{ textTransform: 'none', fontWeight: 600 }}>
+            {t.pDeletePendingStay}
+          </Button>
+          <Button onClick={doDelete} color="error" variant="contained" disableElevation sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 2 }}>
+            {t.pDeletePendingDiscard}
+          </Button>
         </DialogActions>
       </Dialog>
 

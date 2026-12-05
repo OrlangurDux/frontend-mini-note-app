@@ -45,8 +45,14 @@ export async function searchNotes(q) {
 export async function getNote(rawId) {
   const id = await resolveId(rawId);
   return withOfflineFallback(
-    () => remote.getNote(id).then((res) => {
-      if (res?.data) NotesCache.mergeFromServer([res.data]);
+    () => remote.getNote(id).then(async (res) => {
+      if (res?.data) {
+        NotesCache.mergeFromServer([res.data]);
+        // The server record never carries `_conflict` — surface the flag
+        // from the cached copy so the detail screen can offer resolution.
+        const cached = await NotesCache.getOne(id);
+        if (cached?._conflict) res.data = { ...res.data, _conflict: cached._conflict };
+      }
       return res;
     }),
     async () => {
@@ -60,7 +66,7 @@ export async function getNote(rawId) {
 export async function createNote({ title, note, categoryId, status }) {
   return withOfflineFallback(
     () => remote.createNote({ title, note, categoryId, status }).then((res) => {
-      if (res?.data) NotesCache.putOne({ ...res.data, _dirty: false, _deleted: false });
+      if (res?.data) NotesCache.putOne({ ...res.data, _dirty: false, _deleted: false, _baselineUpdatedAt: res.data.updated_at });
       return res;
     }),
     async () => {
@@ -95,6 +101,14 @@ export async function updateNote(rawId, { title, note, categoryId, status }) {
         updated_at: nowIso(), _dirty: false, _deleted: false,
         ...serverData,
       });
+      // The PUT response is only a status string — the server assigns its
+      // own updated_at, so a follow-up GET is needed to learn it (it
+      // becomes the conflict baseline; without it the next offline edit
+      // would false-conflict). mergeFromServer keeps local created_at
+      // when the server returns its zeroed value (§5.4).
+      remote.getNote(id).then((fresh) => {
+        if (fresh?.data) NotesCache.mergeFromServer([fresh.data]);
+      }).catch(() => {});
       return res;
     }),
     async () => {
@@ -138,6 +152,10 @@ export async function toggleFavorite(rawId) {
       const existing = await NotesCache.getOne(id);
       const favorite = !(existing?.favorite);
       await NotesCache.putOne({ ...(existing || { id }), favorite, _dirty: false, _deleted: false });
+      // Server-side toggle bumps updated_at — refresh baseline (§7.3).
+      remote.getNote(id).then((fresh) => {
+        if (fresh?.data) NotesCache.mergeFromServer([fresh.data]);
+      }).catch(() => {});
       return { ...res, data: { ...(existing || {}), id, favorite } };
     }),
     async () => {

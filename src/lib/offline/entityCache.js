@@ -23,15 +23,22 @@ export function createEntityCache(storeName, { searchFields = [] } = {}) {
   }
 
   // Write-through from a successful network response. Never overwrites a
-  // record that has an unsynced local change (`_dirty`) or is queued for
-  // deletion (`_deleted`) — the mutation queue is the source of truth for
-  // those until it drains.
+  // record that has an unsynced local change (`_dirty`), is queued for
+  // deletion (`_deleted`) or is holding an unresolved sync conflict
+  // (`_conflict`) — the mutation queue is the source of truth for those
+  // until it drains / the user resolves. `_baselineUpdatedAt` pins the
+  // server-side updated_at the local copy was last known to match — the
+  // conflict check in syncManager compares it against the live value.
   async function mergeFromServer(records) {
     return tx([storeName], 'readwrite', async (s) => {
       for (const r of records) {
         const existing = await reqToPromise(s[storeName].get(r.id));
-        if (existing && (existing._dirty || existing._deleted)) continue;
-        await reqToPromise(s[storeName].put(r));
+        if (existing && (existing._dirty || existing._deleted || existing._conflict)) continue;
+        // §5.4: the backend zeroes `created_at` after any PUT — the local
+        // cache stays the source of truth for it, so a zeroed/missing
+        // server value never overwrites a real local one.
+        const created = r.created_at && r.created_at !== '0001-01-01T00:00:00Z' ? r.created_at : existing?.created_at;
+        await reqToPromise(s[storeName].put({ ...r, created_at: created ?? r.created_at, _baselineUpdatedAt: r.updated_at }));
       }
     });
   }

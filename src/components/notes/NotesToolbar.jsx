@@ -16,9 +16,12 @@ import { TAGS_ENABLED } from '../../config';
 const STAR_D = 'M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14 2 9.27l6.91-1.01L12 2Z';
 
 export function NotesToolbar({
-  t, query, onQuery, status, onStatus, favoriteOnly, onFavoriteOnly, categoryId, onCategoryId, categories,
+  t, query, onQuery, status, onStatus, onResetAll, favoriteOnly, onFavoriteOnly, categoryId, onCategoryId, categories,
   tag, onTag, allTags, sort, onSort, view, onView, onNew,
 }) {
+  // §6.18: "All" isn't a dimension — it resets the whole combination and
+  // is only lit when no dimension is active.
+  const noneActive = status === 'all' && !categoryId && !favoriteOnly;
   return (
     <Stack spacing={2}>
       <Stack direction={{ xs: 'column', md: 'row' }} alignItems={{ md: 'center' }} spacing={2}>
@@ -74,7 +77,10 @@ export function NotesToolbar({
           <TextField select size="small" SelectProps={{ displayEmpty: true }} value={categoryId} onChange={(e) => onCategoryId(e.target.value)}
             sx={{ minWidth: 160, '& .MuiOutlinedInput-root': { borderRadius: 2, bgcolor: 'background.paper' } }}>
             <MenuItem value="">{t.nCategoryAll}</MenuItem>
-            {categories.map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
+            {/* §6.18: re-picking the active category clears the dimension —
+                Select's onChange never fires for the same value, so the
+                toggle lives on each item's click instead. */}
+            {categories.map((c) => <MenuItem key={c.id} value={c.id} onClick={() => { if (c.id === categoryId) onCategoryId(''); }}>{c.name}</MenuItem>)}
           </TextField>
           <TextField select size="small" value={sort} onChange={(e) => onSort(e.target.value)} sx={{ minWidth: 180, '& .MuiOutlinedInput-root': { borderRadius: 2, bgcolor: 'background.paper' } }}>
             <MenuItem value="updated">{t.nSortUpdated}</MenuItem>
@@ -104,7 +110,7 @@ export function NotesToolbar({
       </Stack>
 
       <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
-        <Chip label={t.nAll} variant={status === 'all' ? 'filled' : 'outlined'} color={status === 'all' ? 'primary' : 'default'} onClick={() => onStatus('all')} />
+        <Chip label={t.nAll} variant={noneActive ? 'filled' : 'outlined'} color={noneActive ? 'primary' : 'default'} onClick={onResetAll} />
         <Chip label={t.nStatusDraft} variant={status === 'draft' ? 'filled' : 'outlined'} color={status === 'draft' ? 'primary' : 'default'} onClick={() => onStatus('draft')} />
         <Chip label={t.nStatusPublic} variant={status === 'public' ? 'filled' : 'outlined'} color={status === 'public' ? 'primary' : 'default'} onClick={() => onStatus('public')} />
         <Chip label={t.nStatusArchive} variant={status === 'archive' ? 'filled' : 'outlined'} color={status === 'archive' ? 'primary' : 'default'} onClick={() => onStatus('archive')} />

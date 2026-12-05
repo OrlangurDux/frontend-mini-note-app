@@ -40,13 +40,15 @@ export async function enqueueMutation(entity, op, id, payload) {
     if (op === 'update') {
       const pendingCreate = existing.find((m) => m.op === 'create');
       if (pendingCreate) {
-        const merged = { ...pendingCreate, payload: { ...pendingCreate.payload, ...payload } };
+        const merged = { ...pendingCreate, payload: { ...pendingCreate.payload, ...payload }, conflicted: false };
         await reqToPromise(store.put(merged));
         return merged;
       }
       const pendingUpdate = existing.find((m) => m.op === 'update');
       if (pendingUpdate) {
-        const merged = { ...pendingUpdate, payload: { ...pendingUpdate.payload, ...payload }, createdAt: Date.now() };
+        // A fresh edit clears the conflicted flag — the next drain
+        // re-checks against the server and re-flags if still divergent.
+        const merged = { ...pendingUpdate, payload: { ...pendingUpdate.payload, ...payload }, createdAt: Date.now(), conflicted: false };
         await reqToPromise(store.put(merged));
         return merged;
       }
@@ -73,6 +75,17 @@ export async function countMutations() {
 
 export async function removeMutation(seq) {
   return tx(['mutations'], 'readwrite', (s) => reqToPromise(s.mutations.delete(seq)));
+}
+
+// A conflicted mutation is kept (the local edit it carries is still
+// unsent) but skipped by every drain until the user resolves the
+// conflict — see syncManager's pre-PUT check.
+export async function setMutationConflicted(seq, flag) {
+  return tx(['mutations'], 'readwrite', async (stores) => {
+    const store = stores.mutations;
+    const m = await reqToPromise(store.get(seq));
+    if (m) await reqToPromise(store.put({ ...m, conflicted: !!flag }));
+  });
 }
 
 // Called once a queued `create` gets a real server id — every later queued

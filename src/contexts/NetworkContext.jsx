@@ -29,6 +29,7 @@ export function NetworkProvider({ children }) {
     if (event.type === 'progress') refreshPendingCount();
     if (event.type === 'paused' || event.type === 'done') { setSyncing(false); refreshPendingCount(); }
     if (event.type === 'item-failed') { setLastError(event.message); refreshPendingCount(); }
+    if (event.type === 'conflict') refreshPendingCount();
   }), [refreshPendingCount]);
 
   const confirmReachable = useCallback(async () => {

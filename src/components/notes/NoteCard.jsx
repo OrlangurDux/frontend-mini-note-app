@@ -59,6 +59,7 @@ export function NoteCard({ t, note, view, categoryName, tags, onOpen, onEdit, on
               {note.title || t.nUntitled}
             </Typography>
             <Chip size="small" label={statusLabel} color={STATUS_COLOR[note.status]} variant="outlined" sx={{ height: 18, fontSize: 10 }} />
+            {note._conflict && <Chip size="small" label={t.nConflict} color="error" sx={{ height: 18, fontSize: 10 }} />}
             {categoryName && <Chip size="small" label={categoryName} variant="outlined" sx={{ height: 18, fontSize: 10 }} />}
           </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -97,6 +98,7 @@ export function NoteCard({ t, note, view, categoryName, tags, onOpen, onEdit, on
         <FavoriteButton t={t} favorite={note.favorite} onToggle={() => onToggleFavorite(note)} size={18} />
         <Chip size="small" label={statusLabel} color={STATUS_COLOR[note.status]} variant="outlined" sx={{ height: 18, fontSize: 10 }} />
       </Stack>
+      {note._conflict && <Chip size="small" label={t.nConflict} color="error" sx={{ alignSelf: 'flex-start', height: 20, fontSize: 11 }} />}
       {categoryName && <Chip size="small" label={categoryName} variant="outlined" sx={{ alignSelf: 'flex-start', height: 20, fontSize: 11 }} />}
       <Typography variant="body2" color="text.secondary" sx={{ flex: 1, display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
         {stripMarkdown(note.note)}

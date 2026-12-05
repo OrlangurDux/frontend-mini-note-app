@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import Box from '@mui/material/Box';
 import Container from '@mui/material/Container';
 import Stack from '@mui/material/Stack';
@@ -16,10 +17,12 @@ import DialogContentText from '@mui/material/DialogContentText';
 import DialogActions from '@mui/material/DialogActions';
 import { Icon } from '../components/Icon';
 import { useCategories } from '../contexts/CategoriesContext';
+import { writeNoteFilter } from '../lib/noteFilter';
 
 const EMPTY_FORM = { id: null, name: '', parentId: '', sort: 0 };
 
 export function CategoriesScreen({ t, mode }) {
+  const router = useRouter();
   const { categories, byId, create, update, remove } = useCategories();
   const [form, setForm] = useState(null); // null = closed, EMPTY_FORM-shaped = open
   const [error, setError] = useState('');
@@ -45,6 +48,18 @@ export function CategoriesScreen({ t, mode }) {
     } finally {
       setSaving(false);
     }
+  };
+
+  // §6.18: tapping a category row jumps to Notes filtered by it (nested
+  // included). The gesture means "show me this category", so the other
+  // filter dimensions are reset. navBusy + .catch guard a double-tap: a
+  // superseded router.push rejects with Next's internal {cancelled:true}.
+  const navBusy = useRef(false);
+  const openNotes = (c) => {
+    if (navBusy.current) return;
+    navBusy.current = true;
+    writeNoteFilter({ status: 'all', categoryId: c.id, starred: false });
+    router.push('/notes').catch(() => {});
   };
 
   const doDelete = async () => {
@@ -85,17 +100,18 @@ export function CategoriesScreen({ t, mode }) {
             <Stack spacing={1}>
               {categories.map((c) => (
                 <Stack key={c.id} direction="row" alignItems="center" spacing={2}
-                  sx={{ px: 2, py: 1.5, border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper' }}>
+                  onClick={() => openNotes(c)}
+                  sx={{ px: 2, py: 1.5, border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper', cursor: 'pointer', '&:hover': { borderColor: 'primary.main' } }}>
                   <Stack spacing={0} sx={{ flex: 1, minWidth: 0 }}>
                     <Typography sx={{ fontWeight: 600 }}>{c.name}</Typography>
                     <Typography variant="caption" color="text.secondary">
                       {c.parent_id ? (byId[c.parent_id]?.name || c.parent_id) : t.catNone} · {t.catSort}: {c.sort ?? 0}
                     </Typography>
                   </Stack>
-                  <IconButton size="small" onClick={() => openEdit(c)} aria-label={t.catEdit}>
+                  <IconButton size="small" onClick={(e) => { e.stopPropagation(); openEdit(c); }} aria-label={t.catEdit}>
                     <Icon d="M4 20h4l10-10-4-4L4 16v4Z" size={16} sw={1.7} />
                   </IconButton>
-                  <IconButton size="small" onClick={() => setConfirm(c)} aria-label={t.catDelete} sx={{ color: 'error.main' }}>
+                  <IconButton size="small" onClick={(e) => { e.stopPropagation(); setConfirm(c); }} aria-label={t.catDelete} sx={{ color: 'error.main' }}>
                     <Icon d="M6 6l12 12M18 6 6 18" size={16} sw={1.8} />
                   </IconButton>
                 </Stack>

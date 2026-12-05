@@ -28,6 +28,7 @@ import { useCategories } from '../contexts/CategoriesContext';
 import { NoteTags } from '../lib/notesTags';
 import { TAGS_ENABLED } from '../config';
 import * as notesApi from '../lib/api/notes';
+import { resolveNoteConflict } from '../lib/offline/syncManager';
 
 const STAR_D = 'M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14 2 9.27l6.91-1.01L12 2Z';
 
@@ -112,6 +113,17 @@ export function NoteDetailScreen({ t, mode, id, startEditing }) {
     });
   };
 
+  // §7.3: 'mine' keeps the local edits (re-armed for the next sync),
+  // 'server' drops them and takes the server snapshot.
+  const resolveConflict = async (choice) => {
+    await resolveNoteConflict(id, choice);
+    const fresh = await notesApi.getNote(id);
+    setNote(fresh.data);
+    setDraft(fresh.data);
+    setToastSeverity('success');
+    setToast(choice === 'mine' ? t.nConflictKeptMine : t.nConflictTookServer);
+  };
+
   const toggleFavorite = async () => {
     const wasFavorite = !!note.favorite;
     setNote({ ...note, favorite: !wasFavorite });
@@ -169,6 +181,18 @@ export function NoteDetailScreen({ t, mode, id, startEditing }) {
           </Stack>
 
           {loadError && <Alert severity="error" variant="outlined" sx={{ borderRadius: 2 }}>{loadError}</Alert>}
+
+          {note._conflict && !editing && (
+            <Alert severity="warning" variant="outlined" sx={{ borderRadius: 2 }}
+              action={
+                <Stack direction="row" spacing={1}>
+                  <Button size="small" variant="outlined" onClick={() => resolveConflict('mine')} sx={{ textTransform: 'none' }}>{t.nConflictKeepMine}</Button>
+                  <Button size="small" variant="contained" color="warning" disableElevation onClick={() => resolveConflict('server')} sx={{ textTransform: 'none' }}>{t.nConflictTakeServer}</Button>
+                </Stack>
+              }>
+              {t.nConflictBanner}
+            </Alert>
+          )}
 
           <Box sx={{
             bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 4,

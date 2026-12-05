@@ -10,6 +10,7 @@ import { STORAGE_KEYS } from '../../config';
 import { removeItem } from '../safeStorage';
 import { Domains } from '../domains';
 import { tx, reqToPromise, clearAllStores, setWritesBlocked } from './db';
+import { clearNoteFilter } from '../noteFilter';
 
 export function ownerKey(email) {
   const e = String(email || '').trim().toLowerCase();
@@ -24,10 +25,12 @@ async function readOwner() {
   return rec ? rec.value : '';
 }
 
-// Everything user-specific kept in this browser: the IndexedDB stores and
-// the per-note tags in localStorage.
+// Everything user-specific kept in this browser: the IndexedDB stores,
+// the per-note tags in localStorage, and the persisted notes filter —
+// §6.18: its category ids point into the wiped cache.
 export async function wipeLocalData() {
   removeItem(STORAGE_KEYS.noteTags);
+  clearNoteFilter();
   await clearAllStores();
 }
 
