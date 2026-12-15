@@ -34,6 +34,8 @@ export const TAGS_ENABLED = false;
 export const STORAGE_KEYS = {
   authToken: 'mininote:auth:token',
   authExpiresAt: 'mininote:auth:expiresAt',
+  // Rotating refresh token paired with the access JWT (§6.24).
+  authRefresh: 'mininote:auth:refresh',
   // Who the locally cached notes/categories/queue belong to (see lib/offline/cacheOwner.js).
   authOwner: 'mininote:auth:owner',
   domains: 'mininote:domains',
@@ -62,6 +64,10 @@ export const ENDPOINTS = {
   // exchange that short-lived token + the current TOTP code for a real
   // Bearer JWT. `auth: false` — there's no bearer token yet at this point.
   verifyOtp: { method: 'POST', path: '/users/otp' },
+  // Token lifecycle (§5.12, §6.24): refresh rotates the pair; logout
+  // revokes the refresh token but always answers 400 code 63.
+  refresh: { method: 'POST', path: '/users/refresh' },
+  logout: { method: 'POST', path: '/users/logout' },
 
   notesList: { method: 'GET', path: '/notes' },
   notesCreate: { method: 'POST', path: '/notes' },

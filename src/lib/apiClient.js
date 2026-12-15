@@ -6,6 +6,7 @@
 // - Responses follow UniversalDTO: { success, status, data, error }.
 import { Domains } from './domains';
 import { AuthStorage } from './authStorage';
+import { ENDPOINTS } from '../config';
 
 export class ApiError extends Error {
   constructor(message, { status, code } = {}) {
@@ -17,8 +18,55 @@ export class ApiError extends Error {
 }
 
 let unauthorizedHandler = null;
+// Fires the handler once per dead-session streak instead of once per failed
+// request — a burst of parallel calls shouldn't re-run the logout flow.
+let unauthorizedNotified = false;
 export function setUnauthorizedHandler(fn) {
   unauthorizedHandler = fn;
+}
+
+let refreshPromise = null;
+
+async function doRefresh(refreshToken) {
+  if (!refreshToken) return false;
+  try {
+    const base = Domains.getActive().baseUrl.replace(/\/+$/, '');
+    const res = await fetch(base + ENDPOINTS.refresh.path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ refresh_token: refreshToken }),
+    });
+    const payload = await res.json().catch(() => null);
+    if (!res.ok || !payload?.access_token) return false;
+    // The backend rotates the pair on every refresh (§5.12) — persist the
+    // NEW refresh token together with the access JWT; the old one is dead.
+    AuthStorage.set(payload.access_token, payload.expires_in, payload.refresh_token);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// Exchanges the stored refresh token for a fresh access+refresh pair
+// (§6.24). Single-flight: a burst of requests hitting an expired access
+// token or a 401 all join the same in-flight exchange instead of each
+// firing /users/refresh — a second call with an already-rotated token
+// would get code 89 and force an undeserved logout.
+export function refreshSession() {
+  if (refreshPromise) return refreshPromise;
+  const usedRt = AuthStorage.getRefreshToken();
+  if (!usedRt) return Promise.resolve(false);
+  refreshPromise = doRefresh(usedRt).then((ok) => {
+    // Cross-tab rotation (tabs share localStorage): if our call failed but
+    // the stored token changed while we waited, another tab already
+    // rotated successfully — retry once with the value it left behind.
+    if (!ok) {
+      const currentRt = AuthStorage.getRefreshToken();
+      if (currentRt && currentRt !== usedRt) return doRefresh(currentRt);
+    }
+    return ok;
+  }).finally(() => { refreshPromise = null; });
+  return refreshPromise;
 }
 
 function buildUrl(path, pathParams, query) {
@@ -60,7 +108,14 @@ export async function apiRequest({
   json,
   multipart = false,
   auth = true,
+  _retried = false,
 }) {
+  // Access tokens live ~15 minutes (§5.12). If ours is locally known to be
+  // expired, refresh first instead of burning a guaranteed-401 roundtrip.
+  if (auth && !_retried && AuthStorage.getToken() && !AuthStorage.isValid()) {
+    await refreshSession();
+  }
+
   const url = buildUrl(path, pathParams, query);
   const headers = {};
   if (auth) {
@@ -93,9 +148,24 @@ export async function apiRequest({
     payload = null;
   }
 
-  if (res.status === 401) {
-    if (unauthorizedHandler) unauthorizedHandler();
-    throw new ApiError(payload?.error?.message || 'Unauthorized', { status: 401, code: payload?.error?.code });
+  // Auth-dead signals (§6.24): protected routes answer 401 for a missing or
+  // invalid access token; a 400 with code 63 ("Invalid token") or code 80
+  // (user document gone — e.g. the account was deleted elsewhere) means the
+  // same. Either way the session gets one refresh-and-retry cycle.
+  const authDead = res.status === 401 ||
+    (res.status === 400 && (payload?.error?.code === 63 || payload?.error?.code === 80));
+  if (authDead) {
+    if (auth && !_retried && (await refreshSession())) {
+      return apiRequest({ method, path, pathParams, query, form, json, multipart, auth, _retried: true });
+    }
+    if (!unauthorizedNotified) {
+      unauthorizedNotified = true;
+      if (unauthorizedHandler) unauthorizedHandler();
+    }
+    throw new ApiError(payload?.error?.message || 'Unauthorized', {
+      status: res.status === 401 ? 401 : res.status,
+      code: payload?.error?.code,
+    });
   }
 
   if (!res.ok || (payload && payload.success === false)) {
@@ -103,5 +173,6 @@ export async function apiRequest({
     throw new ApiError(message, { status: res.status, code: payload?.error?.code });
   }
 
+  unauthorizedNotified = false;
   return payload;
 }
